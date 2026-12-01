@@ -2824,7 +2824,7 @@ function retireVets(){var out=[];
       if(id===S.user){
         var same=sq.filter(function(q){return q.pos===p.pos&&q!==p}).length;
         removePlayer(p);out.push(p.name+' ('+a+') se aposentou.');
-        if(same<({GK:2,DEF:5,MEI:4,ATA:3}[p.pos]||0)){c.squad.push(rg);out.push(rg.name+' chega para repor a vaga.')}else if(S.youth&&S.youth.length<8){S.youth.push({id:rg.id,name:rg.name,pos:rg.pos,ovr:rg.ovr,pot:rg.pot,age:ri(16,18),nat:rg.nat,en:100,inj:0,susp:0,g:0});out.push(rg.name+' surge na base como sucessor de '+p.name+'.')}
+        if(same<({GK:2,DEF:5,MEI:4,ATA:3}[p.pos]||0)){c.squad.push(rg);out.push(rg.name+' chega para repor a vaga.')}else if(S.youth&&S.youth.length<20){S.youth.push({id:rg.id,name:rg.name,pos:rg.pos,ovr:rg.ovr,pot:rg.pot,age:ri(16,18),nat:rg.nat,en:100,inj:0,susp:0,g:0});out.push(rg.name+' surge na base como sucessor de '+p.name+'.')}
         else c.squad.push(rg);
       }else{c.squad=c.squad.filter(function(q){return q!==p});c.squad.push(rg)}
     })});
@@ -5054,15 +5054,33 @@ Caio Vidal|R|27|BRA|65|L
 Pieros Sotiriou|A|33|CYP|66|
 Kwadwo Duah|A|29|GHA|65|`
 };
-function realSquad(c,nid){
+function realSquadB(c,nid){
   var sq=realSquad0(c,nid);if(!sq||c.id==='PAL'||ROSTERX[c.id]||!ROSTER[c.id])return sq;
   var need={GK:1,DEF:4,MEI:4,ATA:3},by={};
   sq.forEach(function(p){(by[p.pos]=by[p.pos]||[]).push(p)});
   Object.keys(by).forEach(function(k){by[k].sort(function(a,b){return b.ovr-a.ovr});by[k].forEach(function(p,i){var n=need[k]||3;if(i>=n&&p.real){var pen=k==='GK'?(i===1?4:7):Math.min(8,(i-n+1)*2);p.ovr=Math.max(42,p.ovr-pen)}})});
   return sq;
 }
+/* v57b: nenhum time fica abaixo do overall mínimo da liga (Brasileirão/Série B ficam intocados; jogadores com override EA FC 27 não mudam) */
+function realSquad(c,nid){
+  var sq=realSquadB(c,nid);
+  try{
+    var mn=(typeof MINOVR!=='undefined'&&MINOVR[c.lg])||0;
+    if(!sq||!mn||c.lg==='BRA'||c.lg==='BRB')return sq;
+    for(var it=0;it<16;it++){
+      var f=flat(lineup(sq,'4-3-3'));if(!f.length)break;
+      var av=f.reduce(function(a,p){return a+p.ovr},0)/f.length;
+      if(Math.round(av)>=mn)break;
+      var moved=0;
+      sq.forEach(function(p){if(PFIX[c.id+'|'+p.name]==null&&p.ovr<OVR_BASE-1){p.ovr++;moved++}});
+      if(!moved)break;
+    }
+    sq.forEach(function(p){if(p.pot==null||p.pot<p.ovr)p.pot=p.ovr});
+  }catch(e){}
+  return sq;
+}
 /* v55: overalls base EA SPORTS FC 27 (ratings oficiais de lançamento) */
-var PFIX={"PAL|Carlos Miguel":79,"PAL|Marcelo Lomba":72,"PAL|Bruno Bertinato":74,"PAL|Alexander Barboza":80,"PAL|Bruno Fuchs":78,"PAL|Gustavo Gómez":83,"PAL|Murilo":80,"PAL|Benedetti":75,"PAL|Agustín Giay":77,"PAL|Khellven":79,"PAL|Jefté":74,"PAL|Joaquín Piquerez":80,"PAL|Felipe Anderson":81,"PAL|Andreas Pereira":80,"PAL|Marlon Freitas":80,"PAL|Emiliano Martínez":77,"PAL|Luis Pacheco":70,"PAL|Maurício":80,"PAL|Lucas Evangelista":76,"PAL|Vitor Roque":80,"PAL|Paulinho":80,"PAL|Jhon Arias":80,"PAL|Ramón Sosa":79,"PAL|Erick Belé":74,"PAL|Flaco López":81,"COR|Memphis Depay":80,"CRU|Matheus Pereira":78,"CRU|Kaio Jorge":78,"COR|Rodrigo Garro":78,"COR|Yuri Alberto":78,"SAO|Calleri":78,"CAM|Hulk":78,"CAM|Guilherme Arana":78,"INT|Sergio Rochet":78,"INT|Vitão":78,"INT|Alan Patrick":78,"INT|Enner Valencia":78,"INT|Borré":78,"CAP|Léo Linck":70,"VAS|Hugo Moura":69,"FLU|Kauã Elias":71,"COR|Talles Magno":66,"CRU|Kaiki Bruno":75,"SAN|Rodinei":77,"RMA|Vinícius Jr.":89,"RMA|Valverde":87,"RMA|Tchouaméni":85,"LIV|Salah":85,"RMA|Rodrygo":85,"MCI|Rodri":90,"BAR|Raphinha":88,"BAR|Pedri":90,"MIA|Messi":89,"RMA|Mbappé":91,"BAR|Lamine Yamal":90,"BAY|Kane":90,"MCI|Haaland":91,"PSG|Dembélé":90,"RMA|Courtois":90,"RMA|Bellingham":90,"ARS|Saka":87,"RMA|Rüdiger":85,"MCI|Rúben Dias":87,"ARS|Rice":88,"BAY|Musiala":87,"RMA|Militão":84,"INR|Lautaro Martínez":87,"ATM|Julián Álvarez":86,"MCI|Foden":85,"RMA|Camavinga":85,"MCI|Bernardo Silva":85,"RMA|Alexander-Arnold":85,"ARS|Ødegaard":86,"LIV|Wirtz":86,"PSG|Vitinha":90,"ARS|Saliba":88,"CHE|Palmer":85,"BAY|Olise":90,"PSG|Kvaratskhelia":89,"BAY|Kimmich":88,"LIV|Isak":86,"PSG|Hakimi":88,"RMA|Güler":83,"MCI|Gvardiol":85,"ARS|Gabriel":89,"RMA|Carvajal":83,"MUN|Bruno Fernandes":89,"LIV|Van Dijk":88,"LIV|Szoboszlai":86,"MCI|Reijnders":83,"PSG|Marquinhos":87,"MCI|Marmoush":83,"LIV|Mac Allister":85,"BAR|Lewandowski":83,"BAR|Koundé":85,"RMA|Huijsen":82,"ATM|Griezmann":85,"MCI|Donnarumma":89,"BAR|De Jong":86,"NAP|De Bruyne":85,"RMA|Brahim Díaz":80,"INR|Bastoni":86,"BAR|Araújo":85,"INR|Çalhanoğlu":85,"JUV|Yildiz":82,"MCI|Savinho":82,"BAR|Olmo":84,"ATM|Oblak":88,"RMA|Mendy":82,"RMA|Mastantuono":80,"RMA|Lunin":80,"BAY|Luis Díaz":88,"PSG|João Neves":88,"ARS|Gyökeres":86,"LIV|Gravenberch":85,"BAR|Gavi":82,"LIV|Gakpo":83,"CHE|Enzo Fernández":86,"RMA|Endrick":79,"AVL|Emiliano Martínez":85,"LIV|Ekitiké":82,"PSG|Doué":86,"MCI|Doku":83,"BAR|Cubarsí":86,"TOT|Cristian Romero":85,"MCI|Cherki":86,"RMA|Carreras":79,"CHE|Caicedo":86,"INR|Barella":85,"PSG|Barcola":83,"LIV|Alisson":87,"RMA|Alaba":79,"ARS|Zubimendi":84,"PSG|Zaïre-Emery":81,"ARS|White":83,"GAL|Victor Osimhen":85,"BAY|Upamecano":87,"CHE|Reece James":83,"BAR|Rashford":82,"NAP|McTominay":86,"MUN|Matheus Cunha":83,"MIL|Leão":84,"MCI|Kovačić":82,"LIV|Konaté":83,"CHE|João Pedro":82,"ARS|Havertz":83,"BVB|Guirassy":84,"BAR|Fermín López":82,"PSG|Fabián Ruiz":86,"ARS|Eze":82,"INR|Dimarco":86,"ARS|Calafiori":83,"NEW|Bruno Guimarães":86,"MCI|Aké":80,"TOT|Van de Ven":84,"ARS|Trossard":80,"ARS|Timber":83,"INR|Thuram":84,"BAY|Tah":87,"TOT|Simons":83,"ARS|Raya":85,"PSG|Pacho":89,"PSG|Nuno Mendes":89,"ATB|Nico Williams":84,"MCI|Nico O'Reilly":80,"BAY|Neuer":80,"ARS|Merino":83,"MUN|Mbeumo":82,"NAP|Lobotka":83,"MUN|Lisandro Martínez":83,"ATM|Le Normand":80,"BAY|Kim Min-jae":82,"JUV|Jonathan David":80,"BAR|Joan García":86,"BAY|Gnabry":80,"ATM|Giménez":82,"ARS|G. Martinelli":80,"LIV|Frimpong":82,"BAR|Ferran Torres":80,"FCP|Diogo Costa":86,"ATM|De Paul":82,"BAY|Davies":80,"JUV|Bremer":86,"BAR|Balde":80,"BAR|Íñigo Martínez":80,"INR|Zieliński":82,"JUV|Vlahović":81,"ATM|Sørloth":80,"INR|Sommer":82,"MIL|Maignan":87,"ARS|Gabriel Jesus":79,"CHE|Estêvão":80,"BAR|Eric García":85,"CHE|Cucurella":86,"BVB|Schlotterbeck":87,"BVB|Kobel":87,"SAN|Neymar":83,"LYO|Endrick":79,"GEN|Vitinha":90,"SAO|Alisson":70,"BAH|Luciano Juba":77,"BAH|Jean Lucas":77,"BOU|Rayan":79};
+var PFIX={"PAL|Carlos Miguel":79,"PAL|Marcelo Lomba":72,"PAL|Bruno Bertinato":74,"PAL|Alexander Barboza":80,"PAL|Bruno Fuchs":78,"PAL|Gustavo Gómez":83,"PAL|Murilo":80,"PAL|Benedetti":75,"PAL|Agustín Giay":77,"PAL|Khellven":79,"PAL|Jefté":74,"PAL|Joaquín Piquerez":80,"PAL|Felipe Anderson":81,"PAL|Andreas Pereira":80,"PAL|Marlon Freitas":80,"PAL|Emiliano Martínez":77,"PAL|Luis Pacheco":70,"PAL|Maurício":80,"PAL|Lucas Evangelista":76,"PAL|Vitor Roque":80,"PAL|Paulinho":80,"PAL|Jhon Arias":80,"PAL|Ramón Sosa":79,"PAL|Erick Belé":74,"PAL|Flaco López":81,"COR|Memphis Depay":80,"CRU|Matheus Pereira":78,"CRU|Kaio Jorge":78,"COR|Rodrigo Garro":78,"COR|Yuri Alberto":78,"SAO|Calleri":78,"CAM|Hulk":78,"CAM|Guilherme Arana":78,"INT|Sergio Rochet":78,"INT|Vitão":78,"INT|Alan Patrick":78,"INT|Enner Valencia":78,"INT|Borré":78,"CAP|Léo Linck":70,"VAS|Hugo Moura":69,"FLU|Kauã Elias":71,"COR|Talles Magno":66,"CRU|Kaiki Bruno":75,"SAN|Rodinei":77,"RMA|Vinícius Jr.":89,"RMA|Valverde":87,"RMA|Tchouaméni":84,"LIV|Salah":87,"RMA|Rodrygo":84,"MCI|Rodri":90,"BAR|Raphinha":88,"BAR|Pedri":90,"MIA|Messi":89,"RMA|Mbappé":91,"BAR|Lamine Yamal":90,"BAY|Kane":90,"MCI|Haaland":91,"PSG|Dembélé":90,"RMA|Courtois":90,"RMA|Bellingham":90,"ARS|Saka":87,"RMA|Rüdiger":85,"MCI|Rúben Dias":87,"ARS|Rice":88,"BAY|Musiala":87,"RMA|Militão":84,"INR|Lautaro Martínez":87,"ATM|Julián Álvarez":86,"MCI|Foden":85,"RMA|Camavinga":85,"MCI|Bernardo Silva":85,"RMA|Alexander-Arnold":85,"ARS|Ødegaard":86,"LIV|Wirtz":86,"PSG|Vitinha":90,"ARS|Saliba":88,"CHE|Palmer":85,"BAY|Olise":90,"PSG|Kvaratskhelia":89,"BAY|Kimmich":88,"LIV|Isak":86,"PSG|Hakimi":88,"RMA|Güler":83,"MCI|Gvardiol":85,"ARS|Gabriel":89,"RMA|Carvajal":83,"MUN|Bruno Fernandes":89,"LIV|Van Dijk":88,"LIV|Szoboszlai":86,"MCI|Reijnders":83,"PSG|Marquinhos":87,"MCI|Marmoush":83,"LIV|Mac Allister":85,"BAR|Lewandowski":84,"BAR|Koundé":85,"RMA|Huijsen":82,"ATM|Griezmann":84,"MCI|Donnarumma":89,"BAR|De Jong":87,"NAP|De Bruyne":85,"RMA|Brahim Díaz":80,"INR|Bastoni":86,"BAR|Araújo":85,"INR|Çalhanoğlu":85,"JUV|Yildiz":84,"MCI|Savinho":82,"BAR|Olmo":84,"ATM|Oblak":88,"RMA|Mendy":82,"RMA|Mastantuono":80,"RMA|Lunin":80,"BAY|Luis Díaz":88,"PSG|João Neves":88,"ARS|Gyökeres":86,"LIV|Gravenberch":85,"BAR|Gavi":82,"LIV|Gakpo":83,"CHE|Enzo Fernández":86,"RMA|Endrick":79,"AVL|Emiliano Martínez":85,"LIV|Ekitiké":82,"PSG|Doué":86,"MCI|Doku":83,"BAR|Cubarsí":86,"TOT|Cristian Romero":85,"MCI|Cherki":86,"RMA|Carreras":79,"CHE|Caicedo":86,"INR|Barella":87,"PSG|Barcola":85,"LIV|Alisson":87,"RMA|Alaba":79,"ARS|Zubimendi":84,"PSG|Zaïre-Emery":83,"ARS|White":83,"GAL|Victor Osimhen":85,"BAY|Upamecano":87,"CHE|Reece James":83,"BAR|Rashford":82,"NAP|McTominay":86,"MUN|Matheus Cunha":83,"MIL|Leão":84,"MCI|Kovačić":82,"LIV|Konaté":84,"CHE|João Pedro":82,"ARS|Havertz":83,"BVB|Guirassy":85,"BAR|Fermín López":85,"PSG|Fabián Ruiz":86,"ARS|Eze":82,"INR|Dimarco":86,"ARS|Calafiori":83,"NEW|Bruno Guimarães":86,"MCI|Aké":80,"TOT|Van de Ven":84,"ARS|Trossard":82,"ARS|Timber":83,"INR|Thuram":85,"BAY|Tah":87,"TOT|Simons":83,"ARS|Raya":88,"PSG|Pacho":89,"PSG|Nuno Mendes":89,"ATB|Nico Williams":84,"MCI|Nico O'Reilly":80,"BAY|Neuer":80,"ARS|Merino":83,"MUN|Mbeumo":82,"NAP|Lobotka":83,"MUN|Lisandro Martínez":83,"ATM|Le Normand":80,"BAY|Kim Min-jae":83,"JUV|Jonathan David":80,"BAR|Joan García":86,"BAY|Gnabry":83,"ATM|Giménez":82,"ARS|G. Martinelli":80,"LIV|Frimpong":82,"BAR|Ferran Torres":84,"FCP|Diogo Costa":86,"ATM|De Paul":83,"BAY|Davies":80,"JUV|Bremer":86,"BAR|Balde":80,"BAR|Íñigo Martínez":80,"INR|Zieliński":82,"JUV|Vlahović":81,"ATM|Sørloth":80,"INR|Sommer":82,"MIL|Maignan":87,"ARS|Gabriel Jesus":79,"CHE|Estêvão":80,"BAR|Eric García":85,"CHE|Cucurella":86,"BVB|Schlotterbeck":87,"BVB|Kobel":87,"SAN|Neymar":83,"LYO|Endrick":79,"SAO|Alisson":70,"BAH|Luciano Juba":77,"BAH|Jean Lucas":77,"BOU|Rayan":79,"SUN|Granit Xhaka":85,"EVE|Jordan Pickford":85,"ATB|Unai Simón":85,"RSO|Mikel Oyarzabal":84,"BET|Isco":83,"ATA|Marco Carnesecchi":86,"MIL|Modrić":85,"ROM|Paulo Dybala":85,"ROM|Mile Svilar":85,"COM|Nico Paz":84,"ROM|Gianluca Mancini":84,"JUV|Locatelli":84,"LEC|Wladimiro Falcone":84,"NAP|Rrahmani":83,"MIL|Pulisic":83,"INR|Akanji":83,"ROM|Evan Ndicka":83,"ROM|Donyell Malen":83,"FIO|David de Gea":83,"BAY|Laimer":85,"STU|Deniz Undav":85,"BVB|Nmecha":85,"HOF|Oliver Baumann":84,"LEV|Aleix García":84,"BVB|Anton":84,"STU|Angelo Stiller":83,"LEV|Patrik Schick":83,"RBL|David Raum":83,"BAY|A. Pavlović":83,"LEV|Exequiel Palacios":83,"RBL|Willi Orbán":83,"STU|Maximilian Mittelstädt":83,"SCF|Matthias Ginter":83,"PSG|Safonov":83,"LYO|Corentin Tolisso":82,"MON|Denis Zakaria":81,"REN|Brice Samba":81,"LEN|Robin Risser":81,"LYO|Moussa Niakhaté":81,"REN|Esteban Lepaul":81,"PSG|Lucas Hernández":81,"LYO|Dominik Greif":81,"LAF|Son Heung-min":81,"VAN|Thomas Müller":80,"NER|Carles Gil":79,"LAF|Denis Bouanga":79,"CIN|Evander":79,"SDG|Anders Dreyer":79,"MIA|Suárez":78,"NSH|Hany Mukhtar":78,"ATL|Alexey Miranchuk":78,"CLT|Pep Biel":78,"ORL|Martín Ojeda":77,"MIN|Joaquín Pereyra":77,"SEA|Cristian Roldan":77,"CHI|Philip Zinckernagel":77,"CIN|Kévin Denkey":76,"FEN|N'Golo Kanté":83,"FEN|Ederson":82,"FEN|Marco Asensio":82,"BES|Orkun Kökçü":82,"FEN|Anderson Talisca":81,"GAL|Lucas Torreira":81,"FEN|Milan Škriniar":81,"GAL|Davinson Sánchez":80,"GAL|Leroy Sané":80,"GAL|Gabriel Sara":80,"GAL|Barış Alper Yılmaz":80,"GAL|Yunus Akgün":79,"FEN|Sofyan Amrabat":79,"GAL|Abdülkerim Bardakcı":79,"GAL|İlkay Gündoğan":78,"PUM|Keylor Navas":80,"TLC|Paulinho":79,"MTY|Óliver Torres":78,"AMX|Alejandro Zendejas":78,"UAN|Juan Brunetta":78,"GDL|Roberto Alvarado":78,"GDL|Raúl Rangel":77,"TLC|Jesús Gallardo":77,"TLC|Alexis Vega":77,"TLC|Marcel Ruiz":77,"CAZ|Willer Ditta":77,"CAZ|Erik Lira":77,"AMX|Brian Rodríguez":77,"UAN|Fernando Gorriarán":76,"UAN|Nahuel Guzmán":76,"PCH|Oussama Idrissi":76,"UAN|Diego Lainez":76,"MTY|Lucas Ocampos":76,"AMX|Israel Reyes":76,"GDL|Luis Romo":76,"NEW|Sandro Tonali":85,"AVL|Youri Tielemans":85,"LEV|Alejandro Grimaldo":85,"RBL|Péter Gulácsi":82,"MIL|Rabiot":85,"PSV|Ismael Saibari":83,"UDI|Florian Thauvin":82,"LEN|Adrien Thomasson":81,"MON|Maghnes Akliouche":81,"MUN|Casemiro":83,"RSO|Brais Méndez":78,"MTY|Germán Berterame":77,"SJE|Cristian Espinoza":76,"RBN|Emil Forsberg":76,"MAR|Mason Greenwood":83,"NAP|Lukaku":82,"LAZ|Matteo Guendouzi":81,"TRA|Uğurcan Çakır":80,"STU|Alexander Nübel":80,"AEK|Orbelin Pineda":78,"CHI|Hugo Cuypers":78};
 /* v56: elencos conferidos na Wikipedia (nov/2026) — substituem o elenco antigo do clube. Formato: Nome|pos|idade|país|overall|alt */
 var ROSTERX={
 FLA:`Agustín Rossi|G|31|ARG|81|
@@ -5169,7 +5187,34 @@ Ademir|R|28|BRA|72|
 Ruan Pablo|R|20|BRA|63|
 Erick Pulga|L|26|BRA|73|
 Michel Araújo|L|30|URU|70|
-Mateo Sanabria|L|22|ARG|68|`
+Mateo Sanabria|L|22|ARG|68|`,
+ALH:`Bono|G|35|MAR|82|
+Koulibaly|Z|35|SEN|82|
+Theo Hernández|E|29|FRA|82|
+Rúben Neves|V|29|POR|85|
+Milinković-Savić|M|31|SRB|84|
+Coman|R|30|FRA|83|
+Malcom|R|29|BRA|82|
+Diaby|L|27|FRA|82|
+En-Nesyri|A|29|MAR|80|`,
+NSR:`Bento|G|27|BRA|80|
+Iñigo Martínez|Z|35|ESP|83|
+Simakan|Z|26|FRA|82|
+João Félix|O|27|POR|83|
+Mané|L|34|SEN|82|
+Cristiano Ronaldo|A|41|POR|84|`,
+AAH:`Édouard Mendy|G|34|SEN|81|
+Roger Ibañez|Z|28|BRA|83|
+Galeno|R|30|BRA|81|
+Ivan Toney|A|30|ENG|83|`,
+ITT:`Danilo Pereira|V|35|POR|82|
+Benzema|A|38|FRA|82|`,
+ALQ:`Casteels|G|34|BEL|82|
+Nacho Fernández|Z|36|ESP|81|
+Julián Quiñones|R|29|MEX|84|
+Mateo Retegui|A|27|ITA|81|`,
+ALE:`Francisco Trincão|R|26|POR|83|`,
+ALS:`Yannick Carrasco|L|33|BEL|82|`
 };
 function realSquad0(c,nid){
   var r=ROSTER[c.id],nw=!r;if(ROSTERX[c.id]){r=ROSTERX[c.id];nw=true}else if(nw)r=ROSTER2[c.id];if(!r)return null;
@@ -5184,9 +5229,9 @@ function realSquad0(c,nid){
     var have=sq.filter(function(q){return q.pos===pos}).length;
     for(var i=have;i<want[pos];i++)sq.push(makePlayer(pos,c.str-6,5,nid(),c.lg));
   });
-  /* v57: elenco com no máximo 25 jogadores — corta os de menor overall sem deixar posição abaixo do mínimo */
+  /* v57: elenco com no máximo 40 jogadores — corta os de menor overall sem deixar posição abaixo do mínimo */
   var MINP={GK:3,DEF:7,MEI:7,ATA:5};
-  while(sq.length>25){
+  while(sq.length>40){
     var cnt={};sq.forEach(function(q){cnt[q.pos]=(cnt[q.pos]||0)+1});
     var cand=sq.filter(function(q){return cnt[q.pos]>(MINP[q.pos]||0)});
     if(!cand.length)cand=sq.slice();
@@ -5295,7 +5340,7 @@ function cupPrize(kind,i,champ){if(kind==='W')kind='C';
   if(champ)return ({D:340,C:700,S:120,R:170,E:90})[kind]*KM*.7;
   return (({D:[40,60,100,160],C:[100,170,250],E:[15,30,50]})[kind]||[0])[i]*KM*.7||0;
 }
-var KEY='mister-direto-v3', SPEEDS=[150,45], MAXSQ=25;
+var KEY='mister-direto-v3', SPEEDS=[150,45], MAXSQ=40;
 var POSL={GK:'GOL',DEF:'DEF',MEI:'MEI',ATA:'ATA'};
 var FN=['João','Pedro','Lucas','Mateus','Gabriel','Rafael','Bruno','Thiago','Caio','Diego','Felipe','Vitor','Igor','Renan','Danilo','Leandro','Wesley','Everton','Murilo','Jonas','Kauã','Davi','Otávio','Henrique'];
 var LN=['Silva','Souza','Oliveira','Santos','Lima','Costa','Pereira','Ferreira','Rocha','Almeida','Barbosa','Ribeiro','Carvalho','Gomes','Martins','Araújo','Nunes','Moreira','Cardoso','Teixeira','Campos','Duarte','Nascimento','Pinto'];
@@ -5544,7 +5589,7 @@ function specCups(){
   var sl=pv.sul&&has(pv.sul)?pv.sul:(has('LAN')?'LAN':top('ARG',0));
   if(lb2===sl)sl=top('ARG',0)===lb2?top('ARG',1):top('ARG',0);
   S.cup.REC=newCup([lb2,sl],'REC');
-  [['SUY','URU','CUY'],['CSH','ENG','FAC'],['SCE','ESP','CDR'],['SDF','GER','DFB'],['SCI','ITA','CIT'],['TCF','FRA','CDF'],['SCA','ARG','CAR'],['SCH','CHL','CCH'],['SEC','ECU','CEC'],['SCL','CLM','CCL'],['SCO','PRT','TDP'],['SBL','BLV','CBL'],['SPR','PRY','CPR'],['SVZ','VNZ','CVZ'],['SPU','PRU','CPU'],['SSR','SUR','CSR'],['SMX','MEX','CMX'],['STU','TUR','CTU']].forEach(function(x){
+  [['SUY','URU','CUY'],['CSH','ENG','FAC'],['SCE','ESP','CDR'],['SDF','GER','DFB'],['SCI','ITA','CIT'],['TCF','FRA','CDF'],['SCA','ARG','CAR'],['SCH','CHL','CCH'],['SEC','ECU','CEC'],['SCL','CLM','CCL'],['SCO','PRT','TDP'],['SBL','BLV','CBL'],['SPR','PRY','CPR'],['SVZ','VNZ','CVZ'],['SPU','PRU','CPU'],['SSR','SUR','CSR'],['SMX','MEX','CMX'],['STU','TUR','CTU']].concat((window.SUPX||[]).map(function(x){return [x[0],x[1],x[2]]})).forEach(function(x){
     var rk=ranksOf(x[1]),lc=rk[0],cc=pv['c_'+x[2]];if(!rk||rk.length<2)return;
     if(!cc||!has(cc)||cc===lc)cc=rk[1];
     S.cup[x[0]]=newCup([lc,cc],x[0]);
@@ -8949,6 +8994,10 @@ CUPN.CTU=16;CUPN.CSU=8;CUPN.CGR=8;CUPN.CSE=8;
 COMP.CTU='Copa da Turquia';COMP.CSU='Copa da Suíça';COMP.CGR='Copa da Grécia';COMP.CSE='Copa da Suécia';
 COMP.TUR='Süper Lig';COMP.SUI='Super League';COMP.GRE='Super League 1';COMP.SWE='Allsvenskan';COMP.ENC='EFL Championship';
 STAGES.CTU=STG;['CSU','CGR','CSE'].forEach(function(k){STAGES[k]=['Quartas de final','Semifinal','Final']});
+/* v58: supercopas nacionais que faltavam (campeão da liga x campeão da copa) */
+window.SUPX=[["XKS","KSA","CSA","Supercopa da Arábia Saudita","🇸🇦"],["XJP","JPN","CJP","Supercopa do Japão","🇯🇵"],["XEG","EGY","CEG","Supercopa do Egito","🇪🇬"],["XDZ","ALG","CDZ","Supercopa da Argélia","🇩🇿"],["XNG","NGA","CNG","Supercopa da Nigéria","🇳🇬"],["XIR","IRN","CIR","Supercopa do Irã","🇮🇷"],["XAE","UAE","CAE","Supercopa dos Emirados","🇦🇪"],["XCN","CHN","CCP","Supercopa da China","🇨🇳"],["XTN","TUN","CTN","Supercopa da Tunísia","🇹🇳"],["XIQ","IRQ","CIQ","Supercopa do Iraque","🇮🇶"],["XUZ","UZB","CUZ","Supercopa do Uzbequistão","🇺🇿"],["XJO","JOR","CJO","Supercopa da Jordânia","🇯🇴"],["XTH","THA","CTH","Supercopa da Tailândia","🇹🇭"],["XAO","ANG","CAO","Supertaça de Angola","🇦🇴"],["XCM","CMR","CCM","Supercopa de Camarões","🇨🇲"],["XCI","CIV","CCI","Supercopa da Costa do Marfim","🇨🇮"],["XSN","SEN","CSN","Supercopa do Senegal","🇸🇳"],["XCD","COD","ZCG","Supercopa do Congo","🇨🇩"],["XZM","ZAM","CZM","Charity Shield da Zâmbia","🇿🇲"],["XML","MLI","ZCM","Supercopa do Mali","🇲🇱"],["XVN","VIE","ZCV","Supercopa do Vietnã","🇻🇳"],["XKW","KUW","ZCK","Supercopa do Kuwait","🇰🇼"],["XOM","OMA","ZCO","Supercopa de Omã","🇴🇲"],["XBH","BHR","ZCB","Supercopa do Bahrein","🇧🇭"],["XZW","ZIM","ZCW","Charity Cup do Zimbábue","🇿🇼"],["XMZ","MOZ","ZCZ","Supertaça de Moçambique","🇲🇿"]];
+CUPK.S=CUPK.S.concat(SUPX.map(function(x){return x[0]}).filter(function(k){return CUPK.S.indexOf(k)<0}));
+SUPX.forEach(function(x){COMP[x[0]]=x[3];STAGES[x[0]]=['Final'];CF[x[0]]=x[4]});
 function stadOf(id){var r=STAD[id];if(r){var q=r.split('|');return {n:q[0],c:+q[1]}}var m=CM[id]||{};return {n:'Arena '+(m.name||'do clube'),c:25000}}
 function stadLine(id){var st=stadOf(id);return '🏟️ '+st.n+' · '+st.c.toLocaleString('pt-BR')+' lugares'}
 function facLv(id,k){
@@ -8962,7 +9011,7 @@ function stars(n){return '<span class="stars">'+'★'.repeat(n)+'<i>'+'★'.repe
 var YREP=100;
 function yHireCost(st){return [250,500,1000,2000,4000][clamp(st,1,5)-1]}
 function yWage(st){return YREP}
-function yBaseCap(){return 8+2*S.fac.base}
+function yBaseCap(){return 20}
 function yDaysLeft(){var c=S.cal[Math.min(S.day,S.cal.length-1)];if(!c)return 0;var d=new Date(c.date),e=new Date(d.getFullYear(),d.getMonth()+1,0);return Math.max(1,Math.round((e-d)/864e5)+1)}
 function yCandLeft(){return 7-(S.day%7)}
 var SCOUTCH=[['Rodrigo Tavares','Especialista em base'],['Carlos Mendonça','Veterano de campo'],['Lucas Pimentel','Analista de dados'],['Sebastião Duarte','Garimpeiro do interior'],['Marcos Vinícius','Vídeo-análise']];
@@ -10599,7 +10648,7 @@ function tabelaHTML0(){
   if(tm==='mine')return '<div class="crumb"><button data-act="go" data-v="tabela">Temporada</button><span>›</span><b>Minhas competições</b></div><div class="oh">'+grp('',mine)+'</div>';
   if(tm==='world'||tm==='cls'){
     var countries=[['BRA','🇧🇷','Brasil',['BRA','BRB'],['CB','SCB','PAU','CRJ'],'SAM'],['ENG','🏴󠁧󠁢󠁥󠁮󠁧󠁿','Inglaterra',['ENG','ENC'],['FAC','CSH'],'EUR'],['ESP','🇪🇸','Espanha',['ESP'],['CDR','SCE'],'EUR'],['GER','🇩🇪','Alemanha',['GER'],['DFB','SDF'],'EUR'],['ITA','🇮🇹','Itália',['ITA'],['CIT','SCI'],'EUR'],['FRA','🇫🇷','França',['FRA'],['CDF','TCF'],'EUR'],['ARG','🇦🇷','Argentina',['ARG'],['CAR','SCA'],'SAM'],['URU','🇺🇾','Uruguai',['URU'],['CUY','SUY'],'SAM'],['CHL','🇨🇱','Chile',['CHL'],['CCH','SCH'],'SAM'],['ECU','🇪🇨','Equador',['ECU'],['CEC','SEC'],'SAM'],['CLM','🇨🇴','Colômbia',['CLM'],['CCL','SCL'],'SAM'],['PRY','🇵🇾','Paraguai',['PRY'],['CPR','SPR'],'SAM'],['BLV','🇧🇴','Bolívia',['BLV'],['CBL','SBL'],'SAM'],['VNZ','🇻🇪','Venezuela',['VNZ'],['CVZ','SVZ'],'SAM'],['PRU','🇵🇪','Peru',['PRU'],['CPU','SPU'],'SAM'],['PRT','🇵🇹','Portugal',['PRT'],['TDP','SCO'],'EUR'],['MLS','🇺🇸','Estados Unidos',['MLS'],['USO'],'NAM'],['MEX','🇲🇽','México',['MEX'],['CMX','SMX'],'NAM'],['AUS','🇦🇺','Austrália',['AUS'],['CAU'],'OCE'],['NZL','🇳🇿','Nova Zelândia',['NZL'],['CNZ'],'OCE'],['SUR','🇸🇷','Suriname',['SUR'],['CSR','SSR'],'SAM'],['GUY','🇬🇾','Guiana',['GUY'],['CGY'],'SAM'],['GUF','🇬🇫','Guiana Francesa',['GUF'],['CGF'],'SAM'],['CAN','🇨🇦','Canadá',['CAN'],['CCN'],'NAM']];
-    countries.push(['SUI','🇨🇭','Suíça',['SUI'],['CSU'],'EUR'],['TUR','🇹🇷','Turquia',['TUR'],['CTU','STU'],'EUR'],['GRE','🇬🇷','Grécia',['GRE'],['CGR'],'EUR'],['SWE','🇸🇪','Suécia',['SWE'],['CSE'],'EUR'],['EGY','🇪🇬','Egito',['EGY'],['CEG'],'AFR'],['MAR','🇲🇦','Marrocos',['MAR'],['CMA'],'AFR'],['RSA','🇿🇦','África do Sul',['RSA'],['CZA'],'AFR'],['TUN','🇹🇳','Tunísia',['TUN'],['CTN'],'AFR'],['KSA','🇸🇦','Arábia Saudita',['KSA'],['CSA'],'ASI'],['QAT','🇶🇦','Catar',['QAT'],['CQA'],'ASI'],['JPN','🇯🇵','Japão',['JPN'],['CJP'],'ASI'],['KOR','🇰🇷','Coreia do Sul',['KOR'],['CKR'],'ASI'],['ALG','🇩🇿','Argélia',['ALG'],['CDZ'],'AFR'],['NGA','🇳🇬','Nigéria',['NGA'],['CNG'],'AFR'],['IRN','🇮🇷','Irã',['IRN'],['CIR'],'ASI'],['UAE','🇦🇪','Emirados Árabes',['UAE'],['CAE'],'ASI'],['CMR','🇨🇲','Camarões',['CMR'],['CCM'],'AFR'],['CIV','🇨🇮','Costa do Marfim',['CIV'],['CCI'],'AFR'],['SEN','🇸🇳','Senegal',['SEN'],['CSN'],'AFR'],['GHA','🇬🇭','Gana',['GHA'],['CGH'],'AFR'],['CHN','🇨🇳','China',['CHN'],['CCP'],'ASI'],['UZB','🇺🇿','Uzbequistão',['UZB'],['CUZ'],'ASI'],['IRQ','🇮🇶','Iraque',['IRQ'],['CIQ'],'ASI'],['ANG','🇦🇴','Angola',['ANG'],['CAO'],'AFR'],['COD','🇨🇩','RD Congo',['COD'],['ZCG'],'AFR'],['ZAM','🇿🇲','Zâmbia',['ZAM'],['CZM'],'AFR'],['THA','🇹🇭','Tailândia',['THA'],['CTH'],'ASI'],['IND','🇮🇳','Índia',['IND'],['ZCN'],'ASI'],['JOR','🇯🇴','Jordânia',['JOR'],['CJO'],'ASI'],['IDN','🇮🇩','Indonésia',['IDN'],['ZCD'],'ASI'],['MLI','🇲🇱','Mali',['MLI'],['ZCM'],'AFR'],['MOZ','🇲🇿','Moçambique',['MOZ'],['ZCZ'],'AFR'],['ZIM','🇿🇼','Zimbábue',['ZIM'],['ZCW'],'AFR'],['GUI','🇬🇳','Guiné',['GUI'],['ZCU'],'AFR'],['VIE','🇻🇳','Vietnã',['VIE'],['ZCV'],'ASI'],['OMA','🇴🇲','Omã',['OMA'],['ZCO'],'ASI'],['KUW','🇰🇼','Kuwait',['KUW'],['ZCK'],'ASI'],['BHR','🇧🇭','Bahrein',['BHR'],['ZCB'],'ASI']);window._wc=countries;var continents=[['SAM','🌎','América do Sul','Brasil, Argentina, Uruguai, Chile, Equador, Colômbia, Peru, Paraguai, Bolívia, Venezuela, Suriname, Guiana e Guiana Francesa'],['NAM','🌎','América do Norte','Estados Unidos, México e Canadá'],['EUR','🌍','Europa','Inglaterra, Espanha, Alemanha, Itália, França e Portugal'],['ASI','🌏','Ásia','Novas ligas em breve'],['AFR','🌍','África','Novas ligas em breve'],['OCE','🌏','Oceania','Austrália e Nova Zelândia']];
+    countries.push(['SUI','🇨🇭','Suíça',['SUI'],['CSU'],'EUR'],['TUR','🇹🇷','Turquia',['TUR'],['CTU','STU'],'EUR'],['GRE','🇬🇷','Grécia',['GRE'],['CGR'],'EUR'],['SWE','🇸🇪','Suécia',['SWE'],['CSE'],'EUR'],['EGY','🇪🇬','Egito',['EGY'],['CEG'],'AFR'],['MAR','🇲🇦','Marrocos',['MAR'],['CMA'],'AFR'],['RSA','🇿🇦','África do Sul',['RSA'],['CZA'],'AFR'],['TUN','🇹🇳','Tunísia',['TUN'],['CTN'],'AFR'],['KSA','🇸🇦','Arábia Saudita',['KSA'],['CSA'],'ASI'],['QAT','🇶🇦','Catar',['QAT'],['CQA'],'ASI'],['JPN','🇯🇵','Japão',['JPN'],['CJP'],'ASI'],['KOR','🇰🇷','Coreia do Sul',['KOR'],['CKR'],'ASI'],['ALG','🇩🇿','Argélia',['ALG'],['CDZ'],'AFR'],['NGA','🇳🇬','Nigéria',['NGA'],['CNG'],'AFR'],['IRN','🇮🇷','Irã',['IRN'],['CIR'],'ASI'],['UAE','🇦🇪','Emirados Árabes',['UAE'],['CAE'],'ASI'],['CMR','🇨🇲','Camarões',['CMR'],['CCM'],'AFR'],['CIV','🇨🇮','Costa do Marfim',['CIV'],['CCI'],'AFR'],['SEN','🇸🇳','Senegal',['SEN'],['CSN'],'AFR'],['GHA','🇬🇭','Gana',['GHA'],['CGH'],'AFR'],['CHN','🇨🇳','China',['CHN'],['CCP'],'ASI'],['UZB','🇺🇿','Uzbequistão',['UZB'],['CUZ'],'ASI'],['IRQ','🇮🇶','Iraque',['IRQ'],['CIQ'],'ASI'],['ANG','🇦🇴','Angola',['ANG'],['CAO'],'AFR'],['COD','🇨🇩','RD Congo',['COD'],['ZCG'],'AFR'],['ZAM','🇿🇲','Zâmbia',['ZAM'],['CZM'],'AFR'],['THA','🇹🇭','Tailândia',['THA'],['CTH'],'ASI'],['IND','🇮🇳','Índia',['IND'],['ZCN'],'ASI'],['JOR','🇯🇴','Jordânia',['JOR'],['CJO'],'ASI'],['IDN','🇮🇩','Indonésia',['IDN'],['ZCD'],'ASI'],['MLI','🇲🇱','Mali',['MLI'],['ZCM'],'AFR'],['MOZ','🇲🇿','Moçambique',['MOZ'],['ZCZ'],'AFR'],['ZIM','🇿🇼','Zimbábue',['ZIM'],['ZCW'],'AFR'],['GUI','🇬🇳','Guiné',['GUI'],['ZCU'],'AFR'],['VIE','🇻🇳','Vietnã',['VIE'],['ZCV'],'ASI'],['OMA','🇴🇲','Omã',['OMA'],['ZCO'],'ASI'],['KUW','🇰🇼','Kuwait',['KUW'],['ZCK'],'ASI'],['BHR','🇧🇭','Bahrein',['BHR'],['ZCB'],'ASI']);(window.SUPX||[]).forEach(function(x){var c=countries.filter(function(y){return y[0]===x[1]})[0];if(c&&c[4].indexOf(x[0])<0)c[4].push(x[0])});window._wc=countries;var continents=[['SAM','🌎','América do Sul','Brasil, Argentina, Uruguai, Chile, Equador, Colômbia, Peru, Paraguai, Bolívia, Venezuela, Suriname, Guiana e Guiana Francesa'],['NAM','🌎','América do Norte','Estados Unidos, México e Canadá'],['EUR','🌍','Europa','Inglaterra, Espanha, Alemanha, Itália, França e Portugal'],['ASI','🌏','Ásia','Novas ligas em breve'],['AFR','🌍','África','Novas ligas em breve'],['OCE','🌏','Oceania','Austrália e Nova Zelândia']];
     var step=ui.worldStep||'continent', cont=ui.worldContinent||'SAM', country=ui.worldCountry||'BRA';
     var chosen=countries.filter(function(c){return c[0]===country})[0]||countries[0];
     var lgs=chosen[3].filter(function(k){return LG[k]});var cups=chosen[4].filter(function(k){return COMP[k]});
@@ -18458,4 +18507,11 @@ html body .tfpick .tfed-l{position:relative}
 html body .tfpick .tfpk-go{position:sticky;bottom:0;z-index:5;flex:none}
 html body.ld .tfpick .tfed-l{gap:6px;padding:8px 10px}
 html body.ld .tfpick .tfed-note{font-size:11px;line-height:1.25;margin:0}
+</style>
+<style id="fix-v3">
+/* v3: modo em pé — tela do elenco rola e o banco de reservas aparece inteiro */
+html body.fix:not(.ld) #view:has(.sqrow){overflow-y:auto!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch;padding-bottom:16px!important}
+html body.fix:not(.ld) #view:has(.sqrow) .gpane{overflow:visible!important;flex:none!important;min-height:0!important}
+html body.fix:not(.ld) #view:has(.sqrow) .gsubs{flex:none!important;height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;scroll-snap-type:none!important;margin-top:8px!important}
+html body.fix:not(.ld) #view:has(.sqrow) .gsubs .gsb,html body.fix:not(.ld) #view:has(.sqrow) .gsubs .gst{scroll-snap-align:none!important}
 </style>
